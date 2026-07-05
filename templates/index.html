@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nessus-free 漏洞扫描平台</title>
+<style>
+:root {
+  --bg: #f0f2f5;
+  --sidebar-bg: #1a2332;
+  --sidebar-hover: #243447;
+  --card-bg: #fff;
+  --text: #333;
+  --text-light: #888;
+  --primary: #2d6aa0;
+  --primary-light: #e8f4fd;
+  --danger: #dc3545;
+  --warning: #fd7e14;
+  --success: #28a745;
+  --border: #e0e0e0;
+  --shadow: 0 2px 12px rgba(0,0,0,.08);
+  --radius: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:var(--bg); color:var(--text); display:flex; min-height:100vh; }
+/* ─── Sidebar ─── */
+.sidebar { width:240px; background:var(--sidebar-bg); color:#ccc; display:flex; flex-direction:column; flex-shrink:0; }
+.sidebar-logo { padding:24px 20px; border-bottom:1px solid rgba(255,255,255,.08); }
+.sidebar-logo h1 { font-size:18px; color:#fff; font-weight:600; }
+.sidebar-logo span { font-size:11px; color:#6b8aaa; display:block; margin-top:2px; }
+.sidebar-nav { padding:12px 0; flex:1; }
+.sidebar-nav a { display:flex; align-items:center; gap:10px; padding:12px 20px; color:#a0b4c4; text-decoration:none; font-size:14px; transition:.2s; border-left:3px solid transparent; }
+.sidebar-nav a:hover, .sidebar-nav a.active { background:var(--sidebar-hover); color:#fff; border-left-color:var(--primary); }
+.sidebar-nav a .icon { font-size:18px; width:24px; text-align:center; }
+.sidebar-footer { padding:16px 20px; border-top:1px solid rgba(255,255,255,.08); font-size:11px; color:#5a7a96; }
+/* ─── Main ─── */
+.main { flex:1; overflow-y:auto; padding:24px 32px; }
+.page-title { font-size:22px; font-weight:600; margin-bottom:6px; color:#1a2332; }
+.page-sub { font-size:13px; color:var(--text-light); margin-bottom:24px; }
+/* Cards */
+.card { background:var(--card-bg); border-radius:var(--radius); box-shadow:var(--shadow); padding:24px; margin-bottom:20px; }
+.card h2 { font-size:16px; margin-bottom:16px; color:#1a2332; display:flex; align-items:center; gap:8px; }
+.card h2 .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+/* Form */
+.form-row { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+.form-group { flex:1; min-width:180px; }
+.form-group label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; color:#555; }
+.form-group input, .form-group select { width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:6px; font-size:14px; font-family:inherit; transition:.2s; }
+.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(45,106,160,.1); }
+.form-group small { font-size:11px; color:var(--text-light); display:block; margin-top:3px; }
+.form-hint { font-size:12px; color:var(--text-light); background:#f8f9fa; padding:10px 14px; border-radius:6px; margin-top:6px; }
+.btn { padding:10px 22px; border:none; border-radius:6px; font-size:14px; font-weight:600; cursor:pointer; transition:.2s; font-family:inherit; }
+.btn-primary { background:var(--primary); color:#fff; }
+.btn-primary:hover { background:#245d8a; }
+.btn-primary:disabled { background:#a0c0d8; cursor:not-allowed; }
+.btn-outline { background:#fff; color:var(--primary); border:2px solid var(--primary); }
+.btn-outline:hover { background:var(--primary-light); }
+.btn-sm { padding:6px 14px; font-size:12px; }
+.btn-export { margin-right:8px; margin-bottom:8px; }
+/* Progress */
+.progress-bar-wrap { background:#e9ecef; border-radius:10px; height:18px; overflow:hidden; margin:10px 0; }
+.progress-bar-fill { height:100%; border-radius:10px; background:linear-gradient(90deg,var(--primary),#4da0d0); transition:width .3s; }
+.progress-info { display:flex; justify-content:space-between; font-size:12px; color:var(--text-light); }
+.progress-live { font-family:monospace; font-size:12px; color:var(--primary); margin-top:4px; }
+/* Stats */
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:18px; }
+.stat-card { background:var(--card-bg); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow); text-align:center; }
+.stat-card .num { font-size:32px; font-weight:700; line-height:1.2; }
+.stat-card .lbl { font-size:12px; color:var(--text-light); margin-top:4px; }
+.stat-card.accent-t { border-top:4px solid var(--primary); }
+.stat-card.accent-h { border-top:4px solid var(--danger); }
+.stat-card.accent-m { border-top:4px solid var(--warning); }
+.stat-card.accent-l { border-top:4px solid var(--success); }
+/* Table */
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:#f5f7fa; text-align:left; padding:9px 8px; border-bottom:2px solid #dee2e6; font-weight:600; color:#495057; white-space:nowrap; position:sticky; top:0; }
+td { padding:7px 8px; border-bottom:1px solid #eee; vertical-align:top; }
+tr:hover { background:#f8fbff; }
+.badge { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; color:#fff; }
+.badge-h { background:var(--danger); }
+.badge-m { background:var(--warning); }
+.badge-l { background:var(--success); }
+.cve-tag { display:inline-block; background:#e8f4fd; color:#1a73e8; padding:1px 6px; border-radius:3px; font-size:10px; margin:1px 2px; font-family:monospace; }
+/* Filter Bar */
+.filter-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+.filter-bar input { padding:7px 12px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-family:inherit; width:220px; }
+.filter-bar select { padding:7px 12px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-family:inherit; }
+.result-count { font-size:13px; color:var(--text-light); margin-left:auto; }
+/* Toast */
+.toast { position:fixed; top:20px; right:20px; padding:14px 22px; border-radius:8px; color:#fff; font-weight:600; font-size:14px; z-index:999; animation:slideIn .3s; box-shadow:0 4px 16px rgba(0,0,0,.2); }
+.toast-err { background:var(--danger); }
+.toast-ok { background:var(--success); }
+@keyframes slideIn { from{transform:translateX(120%);opacity:0} to{transform:translateX(0);opacity:1} }
+/* Empty State */
+.empty { text-align:center; padding:60px 20px; color:var(--text-light); }
+.empty .icon { font-size:64px; margin-bottom:16px; }
+.empty p { font-size:14px; }
+/* Status indicator */
+.status-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
+.status-dot.running { background:var(--success); animation:pulse 1s infinite; }
+.status-dot.idle { background:#aaa; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+/* Responsive */
+@media(max-width:768px){ body{flex-direction:column} .sidebar{width:100%} .main{padding:16px} }
+</style>
+</head>
+<body>
+
+<!-- ─── Sidebar ─── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <h1>🔍 VulnScanner</h1>
+    <span>Nmap + 内置漏洞库</span>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="#" class="active" data-section="scan"><span class="icon">🎯</span> 扫描任务</a>
+    <a href="#" data-section="results"><span class="icon">📊</span> 扫描结果</a>
+  </nav>
+  <div class="sidebar-footer">v3.0 · 课程设计作业</div>
+</aside>
+
+<!-- ─── Main Content ─── -->
+<main class="main" id="mainContent">
+
+  <!-- ====== SCAN SECTION ====== -->
+  <section id="section-scan">
+    <div class="page-title">🎯 扫描任务配置</div>
+    <div class="page-sub">设定目标IP范围、线程数等参数，启动自动化漏洞扫描</div>
+
+    <!-- Config Card -->
+    <div class="card">
+      <h2><span class="dot" style="background:var(--primary)"></span>扫描参数</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label>目标IP *</label>
+          <input type="text" id="cfgTarget" placeholder="192.168.1.0/24 或 192.168.1.1-50" value="192.168.1.0/29">
+          <small>支持: 单个IP / IP范围 / CIDR网段</small>
+        </div>
+        <div class="form-group">
+          <label>并发线程数</label>
+          <input type="number" id="cfgThreads" value="4" min="1" max="50">
+          <small>同时扫描的主机数量 (1~50)</small>
+        </div>
+        <div class="form-group">
+          <label>单主机超时(秒)</label>
+          <input type="number" id="cfgTimeout" value="600" min="60" max="7200">
+          <small>超过此时间自动取消 (60~7200)</small>
+        </div>
+      </div>
+      <div class="form-hint">
+        💡 项目已内置便携版 Nmap，无需额外安装。如需手动安装: <code>winget install Nmap</code>
+      </div>
+      <div style="margin-top:16px;display:flex;align-items:center;gap:14px;">
+        <button class="btn btn-primary" id="btnStart" onclick="startScan()">▶ 开始扫描</button>
+        <span id="scanStatus"><span class="status-dot idle"></span>就绪</span>
+      </div>
+    </div>
+
+    <!-- Progress Card -->
+    <div class="card" id="progressCard" style="display:none">
+      <h2><span class="dot" style="background:var(--success)"></span>扫描进度</h2>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <div class="progress-info"><span id="progPct">0%</span><span id="progCount">0 / 0</span></div>
+      <div class="progress-live" id="progCurrent"></div>
+      <div id="progErrors" style="font-size:12px;color:var(--danger);margin-top:6px;"></div>
+    </div>
+  </section>
+
+  <!-- ====== RESULTS SECTION ====== -->
+  <section id="section-results" style="display:none">
+    <div class="page-title">📊 扫描结果</div>
+    <div class="page-sub" id="resultTime"></div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <!-- Type Distribution -->
+    <div class="card" id="typeCard" style="display:none">
+      <h2><span class="dot" style="background:var(--primary)"></span>漏洞类型分布</h2>
+      <div id="typeDist"></div>
+    </div>
+
+    <!-- Vulnerability Table -->
+    <div class="card">
+      <h2><span class="dot" style="background:var(--danger)"></span>漏洞详情列表 <span style="font-weight:400;font-size:13px;color:var(--text-light);margin-left:8px;" id="tableCount"></span></h2>
+      <div class="filter-bar">
+        <input type="text" id="filterSearch" placeholder="🔍 搜索漏洞名称/IP..." oninput="renderTable()">
+        <select id="filterSeverity" onchange="renderTable()">
+          <option value="">全部风险</option><option value="高危">高危</option><option value="中危">中危</option><option value="低危">低危</option>
+        </select>
+        <select id="filterType" onchange="renderTable()">
+          <option value="">全部类型</option><option value="远程代码执行">远程代码执行</option><option value="弱口令">弱口令</option><option value="未授权访问">未授权访问</option><option value="信息泄露">信息泄露</option><option value="配置漏洞">配置漏洞</option>
+        </select>
+        <span class="result-count" id="filteredCount"></span>
+      </div>
+      <div style="margin-bottom:12px;">
+        <button class="btn btn-outline btn-sm btn-export" onclick="exportReport('text')">📄 导出 Text</button>
+        <button class="btn btn-outline btn-sm btn-export" onclick="exportReport('html')">🌐 导出 HTML</button>
+        <button class="btn btn-outline btn-sm btn-export" onclick="exportReport('word')">📝 导出 Word</button>
+      </div>
+      <div class="table-wrap">
+        <table id="vulnTable"><thead><tr>
+          <th>#</th><th>IP</th><th>端口</th><th>漏洞名称</th><th>风险</th><th>类型</th><th>CVE</th><th>描述</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ─── Globals ──────────────────────────────────────
+let scanData = null;
+let pollTimer = null;
+
+// ─── Navigation ───────────────────────────────────
+document.querySelectorAll('.sidebar-nav a').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('.sidebar-nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    const sec = a.dataset.section;
+    document.getElementById('section-scan').style.display = sec === 'scan' ? '' : 'none';
+    document.getElementById('section-results').style.display = sec === 'results' ? '' : 'none';
+  });
+});
+
+function showResults() {
+  document.querySelectorAll('.sidebar-nav a').forEach(x => x.classList.remove('active'));
+  document.querySelector('[data-section="results"]').classList.add('active');
+  document.getElementById('section-scan').style.display = 'none';
+  document.getElementById('section-results').style.display = '';
+  document.getElementById('section-results').scrollIntoView({behavior:'smooth'});
+}
+
+// ─── Toast ────────────────────────────────────────
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + (err ? 'toast-err' : 'toast-ok');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ─── Start Scan ───────────────────────────────────
+async function startScan() {
+  const target = document.getElementById('cfgTarget').value.trim();
+  if (!target) { toast('请输入目标IP', true); return; }
+
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStart').textContent = '⏳ 启动中...';
+  document.getElementById('progressCard').style.display = '';
+  document.getElementById('progErrors').textContent = '';
+
+  try {
+    const resp = await fetch('/api/scan/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        target: target,
+        threads: parseInt(document.getElementById('cfgThreads').value),
+        timeout: parseInt(document.getElementById('cfgTimeout').value),
+      })
+    });
+    const data = await resp.json();
+    if (!data.ok) { toast(data.error, true); resetStartBtn(); return; }
+
+    document.getElementById('scanStatus').innerHTML = '<span class="status-dot running"></span>扫描中...';
+    toast(`扫描已启动，共 ${data.total} 个目标`);
+    pollStatus();
+  } catch (e) {
+    toast('请求失败: ' + e.message, true);
+    resetStartBtn();
+  }
+}
+
+function resetStartBtn() {
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStart').textContent = '▶ 开始扫描';
+  document.getElementById('scanStatus').innerHTML = '<span class="status-dot idle"></span>就绪';
+}
+
+// ─── Poll Status ──────────────────────────────────
+async function pollStatus() {
+  try {
+    const resp = await fetch('/api/scan/status');
+    const data = await resp.json();
+    const p = data.progress;
+    const pct = p.total > 0 ? Math.round(p.completed / p.total * 100) : 0;
+
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progPct').textContent = pct + '%';
+    document.getElementById('progCount').textContent = `${p.completed} / ${p.total}`;
+    document.getElementById('progCurrent').textContent = p.current ? '正在扫描: ' + p.current : '';
+
+    // 检查各主机结果
+    let errors = [];
+    for (const [ip, r] of Object.entries(p.results || {})) {
+      if (r.error) errors.push(`${ip}: ${r.error}`);
+      if (!r.success) errors.push(`${ip}: 扫描失败`);
+    }
+    if (errors.length > 0) {
+      document.getElementById('progErrors').textContent = '⚠ ' + errors.slice(-3).join(' | ');
+    }
+
+    if (data.running) {
+      pollTimer = setTimeout(pollStatus, 800);
+    } else if (data.error) {
+      toast('扫描出错: ' + data.error, true);
+      resetStartBtn();
+    } else if (p.completed >= p.total && p.total > 0) {
+      // 扫描完成
+      toast('扫描完成！');
+      resetStartBtn();
+      await loadResults();
+      showResults();
+    }
+  } catch (e) {
+    pollTimer = setTimeout(pollStatus, 2000);
+  }
+}
+
+// ─── Load Results ─────────────────────────────────
+async function loadResults() {
+  try {
+    const resp = await fetch('/api/scan/results');
+    scanData = await resp.json();
+    if (!scanData.ok) { toast(scanData.error, true); return; }
+
+    renderStats();
+    renderTypeDist();
+    renderTable();
+    document.getElementById('resultTime').textContent =
+      `${scanData.summary.start_time} → ${scanData.summary.end_time}  |  耗时: ${scanData.summary.duration}`;
+  } catch (e) {
+    toast('加载结果失败: ' + e.message, true);
+  }
+}
+
+// ─── Render Stats ─────────────────────────────────
+function renderStats() {
+  const s = scanData.summary;
+  const grid = document.getElementById('statsGrid');
+  grid.innerHTML = `
+    <div class="stat-card accent-t"><div class="num" style="color:var(--primary)">${s.total_vulns}</div><div class="lbl">漏洞总数</div></div>
+    <div class="stat-card accent-h"><div class="num" style="color:var(--danger)">${s.high}</div><div class="lbl">高危 (${s.high_pct}%)</div></div>
+    <div class="stat-card accent-m"><div class="num" style="color:var(--warning)">${s.medium}</div><div class="lbl">中危 (${s.medium_pct}%)</div></div>
+    <div class="stat-card accent-l"><div class="num" style="color:var(--success)">${s.low}</div><div class="lbl">低危 (${s.low_pct}%)</div></div>
+    <div class="stat-card"><div class="num">${s.total_ips}</div><div class="lbl">目标IP</div></div>
+    <div class="stat-card"><div class="num">${s.alive_hosts}</div><div class="lbl">存活主机</div></div>
+  `;
+}
+
+// ─── Render Type Distribution ─────────────────────
+function renderTypeDist() {
+  const tc = scanData.summary.type_count;
+  const total = scanData.summary.total_vulns;
+  const div = document.getElementById('typeDist');
+  div.innerHTML = Object.entries(tc).map(([t, c]) => {
+    const pct = (c / total * 100).toFixed(1);
+    const colors = {'远程代码执行':'#dc3545','弱口令':'#fd7e14','未授权访问':'#e83e8c','信息泄露':'#17a2b8','配置漏洞':'#6c757d'};
+    return `<div style="display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px">
+      <span style="background:${colors[t]||'#999'};width:12px;height:12px;border-radius:3px;flex-shrink:0"></span>
+      <span style="width:80px">${t}</span>
+      <div style="flex:1;background:#e9ecef;border-radius:4px;height:16px;overflow:hidden">
+        <div style="background:${colors[t]||'#999'};width:${pct}%;height:100%;border-radius:4px;transition:width .5s"></div>
+      </div>
+      <span style="width:70px;text-align:right;font-weight:600">${c} (${pct}%)</span>
+    </div>`;
+  }).join('');
+  document.getElementById('typeCard').style.display = '';
+}
+
+// ─── Render Table ─────────────────────────────────
+let allVulns = [];
+function renderTable() {
+  if (!scanData) return;
+  if (allVulns.length === 0) allVulns = scanData.vulnerabilities || [];
+
+  const sevFilter = document.getElementById('filterSeverity').value;
+  const typeFilter = document.getElementById('filterType').value;
+  const search = document.getElementById('filterSearch').value.toLowerCase();
+
+  let filtered = allVulns;
+  if (sevFilter) filtered = filtered.filter(v => v.severity_level === sevFilter);
+  if (typeFilter) filtered = filtered.filter(v => v.vuln_type === typeFilter);
+  if (search) filtered = filtered.filter(v =>
+    v.plugin_name.toLowerCase().includes(search) ||
+    v.ip.includes(search) ||
+    (v.cve||[]).some(c => c.toLowerCase().includes(search))
+  );
+
+  document.getElementById('tableCount').textContent = `共 ${filtered.length} 条`;
+  document.getElementById('filteredCount').textContent = `显示 ${filtered.length} / ${allVulns.length} 条`;
+
+  const tbody = document.querySelector('#vulnTable tbody');
+  tbody.innerHTML = filtered.map((v, i) => {
+    const sc = v.severity_level === '高危' ? 'h' : (v.severity_level === '中危' ? 'm' : 'l');
+    const cves = (v.cve||[]).slice(0,3).map(c => `<span class="cve-tag">${c}</span>`).join('') || '-';
+    return `<tr>
+      <td>${i+1}</td>
+      <td><code>${v.ip}</code></td>
+      <td>${v.port}/${v.protocol}</td>
+      <td>${v.plugin_name}</td>
+      <td><span class="badge badge-${sc}">${v.severity_level}</span></td>
+      <td>${v.vuln_type}</td>
+      <td>${cves}</td>
+      <td style="max-width:240px;font-size:12px;">${(v.description||'').substring(0,120)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── Export ───────────────────────────────────────
+async function exportReport(fmt) {
+  try {
+    const ext = {text:'txt',html:'html',word:'docx'}[fmt];
+    const resp = await fetch('/api/export/' + fmt);
+    if (!resp.ok) { const d = await resp.json(); toast(d.error, true); return; }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `vuln_report.${ext}`;
+    a.click(); URL.revokeObjectURL(url);
+    toast(`${fmt.toUpperCase()} 报告已下载`);
+  } catch (e) {
+    toast('导出失败: ' + e.message, true);
+  }
+}
+
+// ─── Init ─────────────────────────────────────────
+document.getElementById('section-results').style.display = 'none';
+</script>
+</body>
+</html>
